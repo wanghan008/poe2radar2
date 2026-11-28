@@ -1,0 +1,55 @@
+name: Build Windows x64
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Publish POE2Radar Overlay (Windows x64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Show .NET SDK
+        run: dotnet --info
+
+      - name: Restore dependencies
+        run: dotnet restore src/POE2Radar.Overlay/POE2Radar.Overlay.csproj
+
+      - name: Publish self-contained Windows x64
+        run: >-
+          dotnet publish src/POE2Radar.Overlay/POE2Radar.Overlay.csproj
+          --configuration Release
+          --runtime win-x64
+          --self-contained true
+          --output artifacts/publish
+          -p:Platform=x64
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+
+      - name: Package ZIP
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "artifacts/publish/*" -DestinationPath "POE2Radar-win-x64.zip" -Force
+
+      - name: Upload Windows x64 build
+        uses: actions/upload-artifact@v4
+        with:
+          name: POE2Radar-win-x64
+          path: POE2Radar-win-x64.zip
+          if-no-files-found: error
+          retention-days: 14
