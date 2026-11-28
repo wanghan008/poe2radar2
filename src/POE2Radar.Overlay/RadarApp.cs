@@ -641,7 +641,9 @@ public sealed class RadarApp : IDisposable
                 // FpsCap <= 0 means "auto-match the monitor the game is on" (re-detected ~1/s; logged on change).
                 // Read live so dashboard edits apply immediately.
                 int hz;
-                if (_settings.FpsCap > 0) hz = Math.Clamp(_settings.FpsCap, 15, 360);
+                if (_settings.LowPerformanceMode)
+                    hz = _settings.FpsCap > 0 ? Math.Clamp(Math.Min(_settings.FpsCap, 30), 15, 30) : 30;
+                else if (_settings.FpsCap > 0) hz = Math.Clamp(_settings.FpsCap, 15, 360);
                 else
                 {
                     var nowHz = DateTime.UtcNow;
@@ -679,9 +681,10 @@ public sealed class RadarApp : IDisposable
     private void WorldLoop()
     {
         var sw = new System.Diagnostics.Stopwatch();
-        var budgetMs = 1000 / WorldHz;
         while (!_shutdown)
         {
+            var worldHz = _settings.LowPerformanceMode ? 15 : WorldHz;
+            var budgetMs = Math.Max(1, 1000 / worldHz);
             sw.Restart();
             try
             {
