@@ -1139,10 +1139,24 @@ function drRow(r,i){
     ${body}
   </div>`;
 }
+function ruleMatchesSearch(r,q){
+  if(!q) return true;
+  const hay=[r.name,r.label,...(r.categories||[]),...(r.match||[]),...(r.mods||[]),r.rarity,r.reaction,r.life,r.chest,r.poi,r.encounter]
+    .filter(Boolean).join(' ').toLowerCase();
+  return hay.includes(q);
+}
+function visibleDruleIndices(){
+  const q=($('#drSearch')?.value||'').trim().toLowerCase();
+  return drules.map((r,i)=>i).filter(i=>ruleMatchesSearch(drules[i],q));
+}
 function renderDrules(){
   const host=$('#drList'); if(!host) return;
-  host.innerHTML = drules.length ? drules.map(drRow).join('') : '<div class="row"><div class="rl hint-row">No display rules yet. Add one below.</div></div>';
-  $$('#drList .drrow').forEach(row=>{
+  const q=($('#drSearch')?.value||'').trim().toLowerCase();
+  const visible=drules.map((r,i)=>({r,i})).filter(x=>ruleMatchesSearch(x.r,q));
+  host.innerHTML = visible.length ? visible.map(x=>drRow(x.r,x.i)).join('')
+    : (drules.length ? '<div class="row"><div class="rl hint-row">No rules match this search.</div></div>'
+                     : '<div class="row"><div class="rl hint-row">No display rules yet. Add one below.</div></div>');
+  $('#drList .drrow').forEach(row=>{
     const i=+row.dataset.i, r=drules[i]; if(!r) return;
     const save=saveDrules;
     // Header (always present): click anywhere except a control toggles expand.
@@ -1168,6 +1182,38 @@ function renderDrules(){
   });
 }
 $('#drAdd')?.addEventListener('click',()=>{ drules.push({enabled:true,name:'New rule',categories:[],match:[],shape:'Circle',color:'#ffd926',opacity:1,size:4,_open:true}); renderDrules(); saveDrules(); });
+
+/* Bulk operations apply to the currently visible (search-filtered) rules, preserving precedence. */
+$('#drSearch')?.addEventListener('input',renderDrules);
+$('#drEnableVisible')?.addEventListener('click',()=>{
+  visibleDruleIndices().forEach(i=>drules[i].enabled=true); renderDrules(); saveDrules();
+});
+$('#drDisableVisible')?.addEventListener('click',()=>{
+  visibleDruleIndices().forEach(i=>drules[i].enabled=false); renderDrules(); saveDrules();
+});
+$('#drExport')?.addEventListener('click',()=>{
+  const blob=new Blob([JSON.stringify(drules,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob), a=document.createElement('a');
+  a.href=url; a.download='poe2radar-display-rules.json'; a.click(); URL.revokeObjectURL(url);
+});
+$('#drImport')?.addEventListener('click',()=>$('#drImportFile')?.click());
+$('#drImportFile')?.addEventListener('change',async e=>{
+  const file=e.target.files?.[0]; if(!file) return;
+  try{
+    const parsed=JSON.parse(await file.text()), incoming=Array.isArray(parsed)?parsed:parsed.rules;
+    if(!Array.isArray(incoming)) throw new Error('JSON must be a rule array or an object with a rules array.');
+    if(!confirm('Replace all current display rules with '+Math.min(incoming.length,300)+' imported rules?')) return;
+    drules=incoming.slice(0,300); await saveDrules(); await loadDrules();
+  }catch(err){ alert('Import failed: '+err.message); }
+  finally{ e.target.value=''; }
+});
+$('#drReset')?.addEventListener('click',async()=>{
+  if(!confirm('Restore built-in display rules? Your custom display rules will be replaced; watched highlights are preserved.')) return;
+  try{
+    await fetch('/api/display-rules',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({resetDefaults:true})});
+    await loadDrules(); flashF();
+  }catch(err){ alert('Could not restore defaults: '+err.message); }
+});
 
 /* ── Add-rule picker: browse the area's live ENTITIES + terrain TILE names + monster MODS, filter,
    click to seed a rule (entity → entity rule by category; tile → Tile rule; mod → Monster rule whose
