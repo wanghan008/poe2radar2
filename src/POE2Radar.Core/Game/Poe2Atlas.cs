@@ -277,7 +277,7 @@ public sealed class Poe2Atlas
         nint Element, uint Id, uint Content, byte State, byte Biome, byte Flags, byte Completion,
         float X, float Y, float W, float H, float Scale, bool Visible, int IconType,
         int GridX, int GridY, string MapName, string MapCode, IReadOnlyList<string> Tags,
-        bool Accessible, bool Completed, string Kind,
+        bool Accessible, bool Completed, bool StatusKnown, string Kind,
         string MapType, string MapGroup, IReadOnlyList<string> MapDataTags)
     {
         /// <summary>The node's atlas grid coordinate (<see cref="Poe2Offsets.AtlasNode.GridPos"/>) — the
@@ -418,13 +418,17 @@ public sealed class Poe2Atlas
             // Accessible/completed status: the GameHelper-validated deeper model
             // *(node+DataStorage)+DataModel → status byte +0x2CF (bit0 accessible, bit1 completed). This is
             // the route SOURCE frontier ("maps you can run right now"). Cheap (2 derefs + 1 byte).
-            bool accessible = false, completed = false;
+            bool accessible = false, completed = false, statusKnown = false;
             var storage = Ptr(el + Poe2.AtlasNode.DataStorage);
             if (storage != 0)
             {
                 var model = Ptr(storage + Poe2.AtlasNode.DataModel);
                 if (model != 0 && _reader.TryReadStruct<byte>(model + Poe2.AtlasNode.DataStatus, out var stb))
-                { accessible = (stb & 1) != 0; completed = (stb & 2) != 0; }
+                {
+                    accessible = (stb & 1) != 0;
+                    completed = (stb & 2) != 0;
+                    statusKnown = true; // distinguish a genuine false flag from a failed memory read
+                }
             }
             // Resolved (cached): map name (all nodes) + rolled content tags (nodes with a +0x310 row).
             // Budget-limited per call so the first read doesn't hitch the tick; fills in over a few calls.
@@ -435,7 +439,7 @@ public sealed class Poe2Atlas
             }
             var kind = Classify(resolved.code);   // map-archetype class (Citadel/Boss/Tower/Unique/Merchant/Normal) — first-class track target
             var meta = resolved.meta;             // offline maps.json classification (type/group/tags); default when unmapped
-            outNodes.Add(new AtlasNodeLive(el, id, content, state, biome, flags, compl, x, y, w, h, scale, visible, iconType, gridX, gridY, resolved.map, resolved.code, resolved.content, accessible, completed, kind,
+            outNodes.Add(new AtlasNodeLive(el, id, content, state, biome, flags, compl, x, y, w, h, scale, visible, iconType, gridX, gridY, resolved.map, resolved.code, resolved.content, accessible, completed, statusKnown, kind,
                 meta.Type ?? "", meta.Group ?? "", meta.Tags ?? NoTags));
         }
         if (matched < 8) { Invalidate(); return false; }          // canvas no longer the node container
