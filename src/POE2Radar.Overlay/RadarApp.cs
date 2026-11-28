@@ -2397,6 +2397,7 @@ public sealed class RadarApp : IDisposable
                 known = progressKnown,
                 completed = progressCompleted,
                 remaining = statusNodes.Count - progressCompleted,
+                accessible = statusNodes.Count(n => n.Accessible && !n.Completed),
                 unknown = nodes.Count - progressKnown,
                 percent = progressKnown > 0 ? Math.Round(progressCompleted * 100.0 / progressKnown, 1) : (double?)null,
                 groups = progressGroups,
