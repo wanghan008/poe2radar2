@@ -15,7 +15,7 @@ public readonly record struct NavTarget(string Id, string Name, NumVec2 Grid, st
 
 /// <summary>One legend row: a navigation target, the selection-order color slot it draws in (0..7, or
 /// -1 when unselected), and whether it is currently selected (its own A* route is drawn).</summary>
-public readonly record struct LegendEntry(NavTarget Target, int ColorSlot, bool IsSelected);
+public readonly record struct LegendEntry(NavTarget Target, int ColorSlot, bool IsSelected, string RouteStatus = "", int RemainingPoints = 0);
 
 /// <summary>One selected target's smoothed A* route: the selection-order color slot (0..7) used to pick
 /// its draw/legend color and the smoothed grid-cell waypoints. Empty <see cref="Points"/> = no path.</summary>
