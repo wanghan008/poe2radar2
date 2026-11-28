@@ -160,6 +160,27 @@ public sealed class ApiServer : IDisposable
                     poiCount = s.Entities.Count(e => e.Poi),
                     landmarkCount = s.Landmarks.Count,
                     counts,
+                    // Live threat shortlist from data already present in the world snapshot.
+                    // Only monsters with Rare/Unique rarity or at least one decoded affix are included.
+                    threatCounts = new
+                    {
+                        rare = s.Entities.Count(e => e.Category == Poe2Live.EntityCategory.Monster && e.IsAlive && e.Rarity == Poe2Live.Rarity.Rare),
+                        unique = s.Entities.Count(e => e.Category == Poe2Live.EntityCategory.Monster && e.IsAlive && e.Rarity == Poe2Live.Rarity.Unique),
+                    },
+                    threats = s.Entities
+                        .Where(e => e.Category == Poe2Live.EntityCategory.Monster && e.IsAlive &&
+                            (e.Rarity == Poe2Live.Rarity.Rare || e.Rarity == Poe2Live.Rarity.Unique || e.ModList.Count > 0))
+                        .OrderBy(e => Dist(e.Grid, s.Player))
+                        .Take(8)
+                        .Select(e => new
+                        {
+                            name = EntityNameResolver.Shared.ResolveOrShorten(e.Metadata),
+                            rarity = e.Rarity.ToString(),
+                            hpPct = Math.Round(e.HpFraction * 100, 0),
+                            dist = (int)Dist(e.Grid, s.Player),
+                            mods = e.ModList.Take(4),
+                            x = e.Grid.X, y = e.Grid.Y,
+                        }),
                     worldMs = s.WorldMs, renderMs = s.RenderMs, fps = s.Fps,
                     // Runeshape monoliths in the area (slot count + anchor + priced reward set) for the
                     // dashboard's Monolith Rewards card. Rewards are pre-sorted by value, server-side.
