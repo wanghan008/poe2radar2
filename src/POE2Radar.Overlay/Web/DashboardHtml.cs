@@ -1497,7 +1497,7 @@ function renderAtlasProgress(d){
     return;
   }
   const pct=p.percent==null?null:Number(p.percent);
-  const accessible=(d.nodeList||[]).filter(n=>n.statusKnown&&n.accessible&&!n.completed).length;
+  const accessible=p.accessible??0;
   s.innerHTML=[
     ['Completion',pct==null?'—':pct.toFixed(1)+'%'],
     ['Completed',p.completed??0],
