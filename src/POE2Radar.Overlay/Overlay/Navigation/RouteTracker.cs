@@ -43,6 +43,10 @@ public sealed class RouteTracker
     /// <summary>True while a background replan for this target is enqueued/running (set by the owner).</summary>
     public bool ReplanInFlight { get; set; }
 
+    /// <summary>Human-readable route lifecycle state for the HUD: waiting, planning, following, arrived, or no-path.</summary>
+    public string Status { get; private set; } = "waiting";
+    public int RemainingPoints => Math.Max(0, _waypoints.Count - _cursor);
+
     /// <summary>Waypoints from the cursor onward — what the renderer draws for this target.</summary>
     public IReadOnlyList<(int x, int y)> CurrentPoints
         => _cursor <= 0 ? _waypoints : _waypoints.GetRange(_cursor, _waypoints.Count - _cursor);
@@ -72,6 +76,9 @@ public sealed class RouteTracker
             if (ab.LengthSquared() > 1e-3f && NumVec2.Dot(playerGrid - a, ab) > 0f) { _cursor++; continue; } // walked past it
             break;
         }
+
+        var goal = ToVec(_waypoints[^1]);
+        Status = NumVec2.Distance(playerGrid, goal) <= ReachedCells ? "arrived" : "following";
     }
 
     /// <summary>
@@ -101,6 +108,7 @@ public sealed class RouteTracker
         _lastReplanUtc = DateTime.UtcNow;
         _lastGoal = goal;
         ReplanInFlight = false;
+        Status = _waypoints.Count == 0 ? "no-path" : "following";
     }
 
     /// <summary>Mark this target as having a replan request in flight (stamps the cooldown clock + records
@@ -108,6 +116,7 @@ public sealed class RouteTracker
     public void MarkReplanRequested(NumVec2 playerStart)
     {
         ReplanInFlight = true;
+        Status = "planning";
         _lastReplanUtc = DateTime.UtcNow;
         _lastReplanStart = playerStart;
     }
