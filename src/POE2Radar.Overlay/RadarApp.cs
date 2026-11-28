@@ -2307,7 +2307,15 @@ public sealed class RadarApp : IDisposable
         foreach (var t in _navTargets)
         {
             var slot = selected.IndexOf(t.Id);
-            legend.Add(new LegendEntry(t, slot, slot >= 0));
+            var status = "";
+            var remaining = 0;
+            if (slot >= 0 && _trackers.TryGetValue(t.Id, out var tracker))
+            {
+                status = tracker.Status;
+                remaining = tracker.RemainingPoints;
+            }
+            else if (slot >= 0) status = "waiting";
+            legend.Add(new LegendEntry(t, slot, slot >= 0, status, remaining));
         }
         return legend;
     }
