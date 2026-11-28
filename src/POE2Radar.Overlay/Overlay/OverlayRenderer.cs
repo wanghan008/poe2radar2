@@ -1216,7 +1216,28 @@ public sealed class OverlayRenderer : IDisposable
             var prefix = row.IsSelected ? "> " : (row.Target.IsEntity ? "* " : "  ");
             var text = prefix + row.Target.Name;
             var textBrush = row.IsSelected ? _bPlayer! : (row.Target.IsEntity ? _bLandmark! : _bText!);
-            rt.DrawText(text, _tf!, new Rect(left + NavPad + NavSwatch + 5f, y, left + panelW - 4f, y + NavRowH), textBrush, DrawTextOptions.Clip);
+            var textLeft = left + NavPad + NavSwatch + 5f;
+            var textRight = left + panelW - (row.IsSelected ? 66f : 4f);
+            rt.DrawText(text, _tf!, new Rect(textLeft, y, textRight, y + NavRowH), textBrush, DrawTextOptions.Clip);
+            if (row.IsSelected && !string.IsNullOrEmpty(row.RouteStatus))
+            {
+                var statusText = row.RouteStatus switch
+                {
+                    "planning" => "PLAN",
+                    "following" => row.RemainingPoints > 0 ? $"{row.RemainingPoints} LEFT" : "GO",
+                    "arrived" => "DONE",
+                    "no-path" => "NO PATH",
+                    _ => "WAIT",
+                };
+                _bStyle!.Color = row.RouteStatus switch
+                {
+                    "arrived" => new Color4(0.35f, 0.9f, 0.45f, 1f),
+                    "no-path" => new Color4(1f, 0.3f, 0.3f, 1f),
+                    "planning" => new Color4(1f, 0.75f, 0.25f, 1f),
+                    _ => new Color4(0.3f, 0.85f, 1f, 1f),
+                };
+                rt.DrawText(statusText, _tf!, new Rect(left + panelW - 64f, y, left + panelW - 5f, y + NavRowH), _bStyle, DrawTextOptions.Clip);
+            }
             y += NavRowH;
         }
     }
