@@ -414,6 +414,17 @@ internal static class DashboardHtml
           <div class="card" style="grid-column:1/-1">
             <h3>Display Rules <span class="tag">&middot; one ordered ruleset &mdash; first match wins</span></h3>
             <div class="row"><div class="rl hint-row">The single source of truth for how every entity draws. Each entity is matched <b>top&ndash;to&ndash;bottom</b>; the <b>first enabled rule that matches</b> decides everything &mdash; its icon &amp; color, whether it&rsquo;s hidden, whether it shows an HP bar, and whether it&rsquo;s auto-pathed. Reorder with &#9650;/&#9660; to change precedence. A rule matches on any mix of <i>type, metadata terms, monster mods (auras/buffs), rarity, reaction, life, chest/POI/encounter state</i>; a blank condition means &ldquo;any&rdquo;. No more conflicting filters &mdash; if two rules could match, the higher one wins.</div></div>
+            <div class="controls" style="margin:8px 0">
+              <input type="search" id="drSearch" placeholder="Search rules by name, category, metadata or mod…">
+              <button class="chip" id="drEnableVisible" type="button">Enable visible</button>
+              <button class="chip" id="drDisableVisible" type="button">Disable visible</button>
+            </div>
+            <div class="controls" style="margin:0 0 8px">
+              <button class="chip" id="drExport" type="button">Export JSON</button>
+              <button class="chip" id="drImport" type="button">Import JSON</button>
+              <button class="chip" id="drReset" type="button">Restore defaults</button>
+              <input type="file" id="drImportFile" accept=".json,application/json" hidden>
+            </div>
             <div id="drList"></div>
             <div class="controls" style="margin:8px 0 0">
               <button class="addbtn" id="drPick" style="width:auto;margin:0;padding:9px 16px">+ Add from game data…</button>
