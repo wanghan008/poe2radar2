@@ -585,15 +585,28 @@ public sealed class RadarApp : IDisposable
         status = _priceBook.Status,
     };
 
+    private static void LogUpdateSource(string label, UpdateChecker.SourceResult source, string current)
+    {
+        if (!source.Checked)
+            Console.WriteLine($"POE2Radar {label}: update check unavailable ({source.Repository}).");
+        else if (source.UpdateAvailable)
+            Console.WriteLine($"POE2Radar {label}: {source.Latest} available; current {current}. {source.Url}");
+        else
+            Console.WriteLine($"POE2Radar {label}: {source.Latest ?? "no release"}; current {current} (up to date).");
+    }
+
     private object VersionJson()
     {
         var u = _update;
         return new
         {
             current = u?.Current ?? UpdateChecker.Current,
-            latest = u?.Latest,
-            updateAvailable = u?.UpdateAvailable ?? false,
-            url = u?.Url ?? UpdateChecker.ReleasesPage,
+            upstream = u?.Upstream ?? new UpdateChecker.SourceResult(
+                _settings.UpdateUpstreamRepo, null, false,
+                $"https://github.com/{_settings.UpdateUpstreamRepo}/releases", false),
+            fork = u?.Fork ?? new UpdateChecker.SourceResult(
+                _settings.UpdateForkRepo, null, false,
+                $"https://github.com/{_settings.UpdateForkRepo}/releases", false),
         };
     }
 
