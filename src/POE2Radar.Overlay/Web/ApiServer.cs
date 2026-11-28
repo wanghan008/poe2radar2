@@ -47,6 +47,7 @@ public sealed class ApiServer : IDisposable
     private readonly Action _navClear;
     private readonly HiddenEntities _hidden;
     private readonly DisplayRules _displayRules;
+    private readonly Func<IReadOnlyList<WatchedEntry>> _watchedProvider;
     private readonly LandmarkStore _landmarkStore;
     private readonly Func<IReadOnlyList<string>> _tiles;
     // Persistent catalog of every monster affix-mod id ever seen — the vocabulary the rule editor
@@ -83,7 +84,8 @@ public sealed class ApiServer : IDisposable
         Action<IReadOnlyList<long>>? atlasSelect = null,
         Action<IReadOnlyList<(string tag, string color, bool track, bool nav, bool arrow)>>? atlasHighlight = null,
         Func<object>? versionProvider = null,
-        int port = 7777)
+        int port = 7777,
+        Func<IReadOnlyList<WatchedEntry>>? watchedProvider = null)
     {
         _state = state;
         _atlas = atlasProvider;
@@ -96,6 +98,7 @@ public sealed class ApiServer : IDisposable
         _navClear = navClear;
         _hidden = hidden;
         _displayRules = displayRules;
+        _watchedProvider = watchedProvider ?? (() => Array.Empty<WatchedEntry>());
         _landmarkStore = landmarkStore;
         _tiles = tilesProvider;
         _knownMods = knownModsProvider;
@@ -869,6 +872,12 @@ public sealed class ApiServer : IDisposable
         using var doc = JsonDocument.Parse(body);
         var root = doc.RootElement;
         if (root.ValueKind != JsonValueKind.Object) return;
+
+        if (root.TryGetProperty("resetDefaults", out var rd) && TryBool(rd, out var reset) && reset)
+        {
+            _displayRules.Replace(DisplayRules.BuildDefault(_settings.Styles, _settings.ShowMonsters, _watchedProvider()));
+            return;
+        }
 
         if (root.TryGetProperty("clear", out var cl) && TryBool(cl, out var c) && c)
         {
