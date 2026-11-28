@@ -64,6 +64,10 @@ public sealed class OverlayRenderer : IDisposable
     // always draws; the cache may therefore point several keys at one instance (deduped on Dispose).
     private readonly Dictionary<string, ID2D1PathGeometry?> _geoCache = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Parsed style colours are reused across frames; key alpha is quantized to the same byte precision as the bitmap/style pipeline.</summary>
+    private readonly Dictionary<(string Hex, int Alpha), Color4> _colorCache = new();
+
+
     private ID2D1SolidColorBrush? _bPlayer, _bOther, _bText, _bPanel, _bLandmark;
     private ID2D1SolidColorBrush? _bPath;  // recolored per route via SetColor
     private ID2D1SolidColorBrush? _bStyle; // scratch brush for config-driven icons / HP bars (recolored per draw)
@@ -972,16 +976,26 @@ public sealed class OverlayRenderer : IDisposable
         rt.Transform = prev;
     }
 
-    /// <summary>Parse a <c>#RRGGBB</c> color + 0..1 opacity into a Color4 (falls back to opaque white).</summary>
-    private static Color4 ParseColor(string hex, float opacity)
+    /// <summary>Parse and cache a <c>#RRGGBB</c> colour + opacity. Style rules are stable across many frames.</summary>
+    private Color4 ParseColor(string hex, float opacity)
     {
-        var a = Math.Clamp(opacity, 0f, 1f);
+        var alpha = (int)MathF.Round(Math.Clamp(opacity, 0f, 1f) * 255f);
+        var key = (hex ?? "", alpha);
+        if (_colorCache.TryGetValue(key, out var cached)) return cached;
+
+        Color4 parsed;
         if (hex is { Length: >= 7 } && hex[0] == '#'
             && byte.TryParse(hex.AsSpan(1, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var r)
             && byte.TryParse(hex.AsSpan(3, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var g)
             && byte.TryParse(hex.AsSpan(5, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var b))
-            return new Color4(r / 255f, g / 255f, b / 255f, a);
-        return new Color4(1f, 1f, 1f, a);
+            parsed = new Color4(r / 255f, g / 255f, b / 255f, alpha / 255f);
+        else
+            parsed = new Color4(1f, 1f, 1f, alpha / 255f);
+
+        // Bound cache growth if a user continuously edits colour/opacity values in the dashboard.
+        if (_colorCache.Count >= 512) _colorCache.Clear();
+        _colorCache[key] = parsed;
+        return parsed;
     }
 
     /// <summary>Clamp a 0..1 channel to a 0..255 byte (rounded).</summary>
@@ -1222,6 +1236,7 @@ public sealed class OverlayRenderer : IDisposable
         _bPath?.Dispose(); _bStyle?.Dispose();
         foreach (var geo in _geoCache.Values.Where(g => g is not null).Distinct()) geo!.Dispose();
         _geoCache.Clear();
+        _colorCache.Clear();
         _tf?.Dispose();
         _terrain?.Dispose();
         _atlasIcons?.Dispose();
