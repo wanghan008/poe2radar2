@@ -2353,6 +2353,25 @@ public sealed class RadarApp : IDisposable
         // Live node graph (atlas nodes are UiElements) — summary + the locally-visible highlight set.
         var nodes = _inGameStateForApi != 0 ? _atlas.ReadNodes(_inGameStateForApi) : new List<Poe2Atlas.AtlasNodeLive>();
         var vis = nodes.Where(n => n.Visible).ToList();
+        var statusNodes = nodes.Where(n => n.StatusKnown).ToList();
+        var incompleteNodes = statusNodes.Where(n => !n.Completed)
+            .OrderByDescending(n => n.Accessible)
+            .ThenBy(n => n.MapName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var progressGroups = nodes
+            .GroupBy(n => string.IsNullOrWhiteSpace(n.Kind) ? "Unclassified" : n.Kind)
+            .OrderBy(g => g.Key == "Normal" ? 0 : 1).ThenBy(g => g.Key)
+            .Select(g => new
+            {
+                kind = g.Key,
+                total = g.Count(),
+                known = g.Count(n => n.StatusKnown),
+                completed = g.Count(n => n.StatusKnown && n.Completed),
+                remaining = g.Count(n => n.StatusKnown && !n.Completed),
+                unknown = g.Count(n => !n.StatusKnown),
+            }).ToList();
+        var progressKnown = statusNodes.Count;
+        var progressCompleted = statusNodes.Count(n => n.Completed);
         return new
         {
             located = d.Located,
@@ -2370,6 +2389,17 @@ public sealed class RadarApp : IDisposable
                 unvisited = nodes.Count(n => !n.Visited),
                 unlocked = nodes.Count(n => n.Unlocked),
                 biomes = nodes.GroupBy(n => (int)n.Biome).OrderBy(g => g.Key).ToDictionary(g => g.Key.ToString(), g => g.Count()),
+            },
+            progress = new
+            {
+                available = nodes.Count > 0,
+                total = nodes.Count,
+                known = progressKnown,
+                completed = progressCompleted,
+                remaining = statusNodes.Count - progressCompleted,
+                unknown = nodes.Count - progressKnown,
+                percent = progressKnown > 0 ? Math.Round(progressCompleted * 100.0 / progressKnown, 1) : (double?)null,
+                groups = progressGroups,
             },
             // Every distinct content tag currently on the atlas (+ count), for the dashboard's filter /
             // highlight-rule pickers. These are the readable content/mechanic names (Powerful Map Boss,
@@ -2424,9 +2454,25 @@ public sealed class RadarApp : IDisposable
                     el = ((long)n.Element).ToString(), // unique stable key (element address) for selection
                     id = n.Id, biome = (int)n.Biome, type = n.IconType, hasContent = n.HasContent,
                     unlocked = n.Unlocked, visited = n.Visited, visible = n.Visible,
-                    accessible = n.Accessible, completed = n.Completed, kind = n.Kind,
+                    accessible = n.Accessible, completed = n.Completed, statusKnown = n.StatusKnown, kind = n.Kind,
+                    mapType = n.MapType, mapGroup = n.MapGroup,
                     x = (int)n.X, y = (int)n.Y, map = n.MapName, tags = n.Tags,
                 }),
+            incomplete = incompleteNodes.Take(1200).Select(n => new
+            {
+                el = ((long)n.Element).ToString(),
+                id = n.Id,
+                map = n.MapName,
+                kind = n.Kind,
+                mapType = n.MapType,
+                mapGroup = n.MapGroup,
+                accessible = n.Accessible,
+                visited = n.Visited,
+                hasContent = n.HasContent,
+                tags = n.Tags,
+                x = (int)n.X,
+                y = (int)n.Y,
+            }),
         };
     }
 
