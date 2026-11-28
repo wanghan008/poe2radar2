@@ -105,6 +105,14 @@ internal static class DashboardHtml
   .kv span:last-child{color:var(--ink); font-weight:500}
 
   .tally{display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:4px}
+  .threat-row{padding:7px 0;border-bottom:1px dotted var(--line-soft);font-size:11px}
+  .threat-row:last-child{border-bottom:none}
+  .threat-top{display:flex;align-items:center;gap:7px}
+  .threat-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+  .threat-meta{color:var(--ink-faint);font-size:10px;white-space:nowrap}
+  .threat-mods{color:var(--ink-dim);font-size:10px;line-height:1.4;margin-top:3px;overflow-wrap:anywhere}
+  .threat-hp{height:3px;background:#261b17;margin-top:5px;border-radius:2px;overflow:hidden}
+  .threat-hp i{display:block;height:100%;background:var(--blood-bright)}
   .tally .t{border:1px solid var(--line-soft); background:var(--panel); padding:9px 10px; border-radius:2px}
   .tally .t .n{font-size:20px; font-weight:600; color:var(--gold-bright); font-family:"Cinzel","Georgia",serif; line-height:1}
   .tally .t .l{font-size:9px; letter-spacing:.16em; text-transform:uppercase; color:var(--ink-faint); margin-top:4px}
@@ -390,6 +398,11 @@ internal static class DashboardHtml
         <div class="t"><div class="n" id="cPoi">0</div><div class="l">Points of Int.</div></div>
         <div class="t"><div class="n" id="cMon">0</div><div class="l">Monsters</div></div>
         <div class="t"><div class="n" id="cLm">0</div><div class="l">Landmarks</div></div>
+      </div>
+
+      <div id="threatCard">
+        <div class="sect">Nearby Threats <span id="threatCount" style="float:right;color:var(--ink-faint);font-size:10px"></span></div>
+        <div id="threatList" class="znotes" style="display:block"><span class="hint-row">Waiting for game data…</span></div>
       </div>
 
       <div id="monoCard" hidden>
@@ -1602,6 +1615,22 @@ function renderState(){
   $('#cPoi').textContent=s.poiCount||0;
   $('#cMon').textContent=(s.counts&&s.counts.Monster)||0;
   $('#cLm').textContent=s.landmarkCount||0;
+  const tc=s.threatCounts||{}, threats=s.threats||[];
+  const threatCount=$('#threatCount'), threatList=$('#threatList');
+  if(threatCount) threatCount.textContent=(tc.unique||0)+' unique · '+(tc.rare||0)+' rare';
+  if(threatList){
+    threatList.innerHTML=threats.length?threats.map(t=>{
+      const unique=t.rarity==='Unique', color=unique?'var(--unique)':'var(--rare)';
+      const mods=(t.mods||[]).map(esc).join(' · ');
+      return '<div class="threat-row"><div class="threat-top">'
+        +'<span class="pill" style="color:'+color+'">'+esc(t.rarity||'Monster')+'</span>'
+        +'<span class="threat-name" title="'+esc(t.name||'')+'">'+esc(t.name||'Unknown monster')+'</span>'
+        +'<span class="threat-meta">'+(t.dist||0)+'m</span></div>'
+        +'<div class="threat-hp"><i style="width:'+Math.max(0,Math.min(100,t.hpPct||0))+'%"></i></div>'
+        +(mods?'<div class="threat-mods">'+mods+'</div>':'')
+        +'</div>';
+    }).join(''):'<span class="hint-row">No rare / unique monsters detected nearby.</span>';
+  }
   $('#areaChip').innerHTML = (areaName||s.areaCode||'—') + ' <b>·</b> ' + (s.inGame?'in game':'town/menu');
 
   // Runeshape monoliths (from /state): each monolith's value-tier header (best ex · anchor · N holes)
