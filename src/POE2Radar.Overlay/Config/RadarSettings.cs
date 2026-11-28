@@ -10,6 +10,10 @@ namespace POE2Radar.Overlay.Config;
 /// </summary>
 public sealed class RadarSettings
 {
+    // ── GitHub update sources. These can be changed in config/radar_settings.json without rebuilding. ──
+    public string UpdateUpstreamRepo { get; set; } = "Sikaka/POE2Radar";
+    public string UpdateForkRepo { get; set; } = "wanghan008/poe2radar2";
+
     // ── Feature flags (reserved for later phases; no behavior wired yet). ──
     public bool HideJunk { get; set; } = false;
     public bool ShowPath { get; set; } = false;
