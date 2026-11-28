@@ -2606,11 +2606,17 @@ public sealed class RadarApp : IDisposable
             : (long)Math.Round(cxSum / onCount) * 73856093L
             ^ (long)Math.Round(cySum / onCount) * 19349663L
             ^ (long)Math.Round(_atlasZoom * 2000f) * 83492791L;
+        // Include the actual selected element identities, not only the count: clicking a different
+        // uncompleted map keeps sel.Count at 1 but must still rebuild the selected-node ring.
+        long selectionSig = 0;
+        foreach (var element in sel.OrderBy(e => (long)e))
+            selectionSig = unchecked(selectionSig * 1000003L ^ (long)element);
         long inputSig = (long)(startGrid?.GetHashCode() ?? 0)
             ^ ((long)(goalGrid?.GetHashCode() ?? 0) << 1)
             ^ ((long)(_settings.AtlasHighlightTags?.Count ?? 0) << 20)
             ^ ((long)(_settings.AtlasArrowTags?.Count ?? 0) << 28)
             ^ ((long)sel.Count << 36)
+            ^ selectionSig
             ^ (_settings.AtlasDrawAll ? 1L << 44 : 0L);
         long sig = viewSig * 2654435761L ^ inputSig;
         sig = sig * 1000003L ^ (curGrid?.GetHashCode() ?? 0);                       // re-solve routes as the player moves
