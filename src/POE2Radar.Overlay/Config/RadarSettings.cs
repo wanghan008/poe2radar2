@@ -40,6 +40,9 @@ public sealed class RadarSettings
     //    so fast screen-anchored elements (loot-value chips) track smoothly. Set a fixed number to cap it.
     //    The heavier entity/terrain walk stays fixed at ~30 Hz regardless. ──
     public int FpsCap { get; set; } = 0;
+    // Low-performance profile: cap rendering at 30 FPS and reduce the world scan cadence to 15 Hz.
+    // This is an optional load-shedding mode; the default preserves full detail and monitor-matched FPS.
+    public bool LowPerformanceMode { get; set; } = false;
 
     // ── Navigation-menu widget: which screen corner it is pinned to.
     //    One of "TopLeft", "TopRight", "BottomLeft", "BottomRight". ──
