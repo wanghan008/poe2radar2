@@ -135,6 +135,20 @@ internal static class DashboardHtml
   .view{overflow:auto; padding:22px 26px; min-height:0}
   .view[hidden]{display:none}
   /* ── atlas tab ── */
+  .atlas-progress-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:9px;margin:10px 0}
+  .atlas-stat{background:var(--well,var(--panel));border:1px solid var(--line);border-radius:7px;padding:10px 12px}
+  .atlas-stat small{display:block;color:var(--ink-dim);font-size:11px;margin-bottom:5px}
+  .atlas-stat strong{font-size:22px;font-weight:650;font-variant-numeric:tabular-nums}
+  .atlas-progress-bar{height:8px;background:var(--line);border-radius:8px;overflow:hidden;margin:8px 0 3px}
+  .atlas-progress-bar>span{display:block;height:100%;background:#39b879;width:0;transition:width .2s}
+  .atlas-table{width:100%;border-collapse:collapse;font-size:12px}
+  .atlas-table th,.atlas-table td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left}
+  .atlas-table th{color:var(--ink-dim);font-weight:600}
+  .atlas-incomplete-row{display:grid;grid-template-columns:minmax(150px,2fr) 90px 90px minmax(140px,2fr);gap:8px;align-items:center;padding:7px 10px;border-bottom:1px solid var(--line);font-size:12px;cursor:pointer}
+  .atlas-incomplete-row:hover{background:rgba(60,220,255,.08)}
+  .atlas-incomplete-row.selected{background:rgba(60,220,255,.16);outline:1px solid var(--edge,#3cdcff)}
+  .atlas-incomplete-row .muted{color:var(--ink-dim)}
+  .atlas-progress-note{font-size:11px;color:var(--ink-dim);line-height:1.5;margin-top:7px}
   .arow{display:grid; grid-template-columns:minmax(200px,2fr) minmax(120px,1.4fr) 120px; gap:10px; align-items:center;
         padding:5px 10px; border-bottom:1px solid var(--line); font-size:13px}
   .arow.ahead{font-weight:600; color:var(--ink-dim); border-bottom:1px solid var(--line); position:sticky; top:0; background:var(--panel)}
@@ -499,6 +513,42 @@ internal static class DashboardHtml
               Per row toggle <b>&#9745; Highlight</b> (ring it in-game), <b style="color:#3ddc97">&#8674; Nav</b> (draw a route to it),
               <b style="color:#e0b341">&#10148; Arrow</b> (edge pointer when off-screen) &mdash; independent. Click any column header to sort.
               Hover a tile in-game + press <b>F10</b> to inspect it.
+            </div>
+
+            <!-- Atlas progress overview -->
+            <div class="card" style="margin:10px 0;padding:12px">
+              <h3 style="margin:0 0 8px">Atlas Progress <span class="hint-row" style="font-weight:400">based on readable live node status</span></h3>
+              <div id="atlasProgressSummary" class="atlas-progress-grid">
+                <div class="atlas-stat"><small>Completion</small><strong>—</strong></div>
+                <div class="atlas-stat"><small>Completed</small><strong>—</strong></div>
+                <div class="atlas-stat"><small>Remaining</small><strong>—</strong></div>
+                <div class="atlas-stat"><small>Accessible now</small><strong>—</strong></div>
+                <div class="atlas-stat"><small>Status unknown</small><strong>—</strong></div>
+              </div>
+              <div class="atlas-progress-bar"><span id="atlasProgressFill"></span></div>
+              <div id="atlasProgressNote" class="atlas-progress-note">Open the in-game Atlas and press Refresh to calculate progress.</div>
+            </div>
+
+            <div class="card" style="margin:10px 0;padding:12px">
+              <h3 style="margin:0 0 8px">Map type breakdown</h3>
+              <div id="atlasProgressGroups"><span class="hint-row">Waiting for live Atlas data…</span></div>
+            </div>
+
+            <div class="card" style="margin:10px 0;padding:12px">
+              <h3 style="display:flex;align-items:center;gap:10px;margin:0 0 8px">Uncompleted maps
+                <span class="tag" id="atlasIncompleteCount">—</span>
+                <span style="flex:1"></span>
+                <input type="search" id="atlasIncompleteSearch" placeholder="Search map…" style="max-width:190px">
+                <select id="atlasIncompleteFilter" class="chip" style="max-width:150px">
+                  <option value="all">All remaining</option>
+                  <option value="accessible">Accessible now</option>
+                  <option value="locked">Not accessible</option>
+                </select>
+              </h3>
+              <div id="atlasIncompleteList" style="max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:6px">
+                <div class="hint-row" style="padding:10px">Open the in-game Atlas, then Refresh.</div>
+              </div>
+              <div class="atlas-progress-note">Click a row to highlight that exact map node in the in-game Atlas. This is a visual selection only; it does not enter maps or send game input.</div>
             </div>
 
             <!-- quick presets -->
@@ -1434,7 +1484,66 @@ function renderAtlas(){
   // Seed active rules from the overlay (once): tracked + arrow sets. Then render the filter table.
   if(atlasHl===null){ atlasHl=new Set((d.highlightTags||[]).map(t=>t.toLowerCase())); atlasNav=new Set((d.navTags||[]).map(t=>t.toLowerCase())); atlasArrow=new Set((d.arrowTags||[]).map(t=>t.toLowerCase())); }
   renderAtlasHighlight(d);
+  renderAtlasProgress(d);
 }
+// Atlas completion dashboard. Unknown status reads are excluded from the completion denominator.
+function renderAtlasProgress(d){
+  const p=d.progress||{}, s=$('#atlasProgressSummary'), fill=$('#atlasProgressFill'), note=$('#atlasProgressNote');
+  if(!p.available || !p.total){
+    s.innerHTML='<div class="atlas-stat"><small>Completion</small><strong>—</strong></div><div class="atlas-stat"><small>Completed</small><strong>—</strong></div><div class="atlas-stat"><small>Remaining</small><strong>—</strong></div><div class="atlas-stat"><small>Accessible now</small><strong>—</strong></div><div class="atlas-stat"><small>Status unknown</small><strong>—</strong></div>';
+    fill.style.width='0%'; note.textContent=d.note||'Open the in-game Atlas and press Refresh.'; 
+    $('#atlasProgressGroups').innerHTML='<span class="hint-row">No live node data available.</span>';
+    $('#atlasIncompleteCount').textContent='—'; $('#atlasIncompleteList').innerHTML='<div class="hint-row" style="padding:10px">No live Atlas data.</div>';
+    return;
+  }
+  const pct=p.percent==null?null:Number(p.percent);
+  const accessible=(d.nodeList||[]).filter(n=>n.statusKnown&&n.accessible&&!n.completed).length;
+  s.innerHTML=[
+    ['Completion',pct==null?'—':pct.toFixed(1)+'%'],
+    ['Completed',p.completed??0],
+    ['Remaining',p.remaining??0],
+    ['Accessible now',accessible],
+    ['Status unknown',p.unknown??0]
+  ].map(([label,value])=>'<div class="atlas-stat"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>').join('');
+  fill.style.width=(pct==null?0:Math.max(0,Math.min(100,pct)))+'%';
+  note.textContent='Counted '+(p.known||0)+' nodes with a successful status read out of '+(p.total||0)+' live nodes. Unknown nodes are excluded from the completion percentage.';
+  const groups=p.groups||[];
+  $('#atlasProgressGroups').innerHTML=groups.length
+    ? '<table class="atlas-table"><thead><tr><th>Map class</th><th>Completed</th><th>Remaining</th><th>Unknown</th><th>Progress</th></tr></thead><tbody>'
+      +groups.map(g=>{const q=g.known?Math.round(g.completed*1000/g.known)/10:null;return '<tr><td>'+esc(g.kind)+'</td><td>'+g.completed+'/'+g.known+'</td><td>'+g.remaining+'</td><td>'+g.unknown+'</td><td>'+(q==null?'—':q.toFixed(1)+'%')+'</td></tr>';}).join('')
+      +'</tbody></table>'
+    : '<span class="hint-row">No map classes resolved yet.</span>';
+  renderAtlasIncomplete(d);
+}
+function renderAtlasIncomplete(d){
+  const all=d.incomplete||[], q=($('#atlasIncompleteSearch')?.value||'').trim().toLowerCase(), mode=$('#atlasIncompleteFilter')?.value||'all';
+  let rows=all.filter(n=>{
+    if(mode==='accessible'&&!n.accessible)return false;
+    if(mode==='locked'&&n.accessible)return false;
+    return !q||[n.map,n.kind,n.mapType,n.mapGroup,...(n.tags||[])].join(' ').toLowerCase().includes(q);
+  });
+  $('#atlasIncompleteCount').textContent=rows.length+' shown / '+all.length;
+  if(!rows.length){$('#atlasIncompleteList').innerHTML='<div class="hint-row" style="padding:10px">No matching uncompleted maps in the current live node set.</div>';return;}
+  const selected=new Set(atlasSel);
+  const head='<div class="atlas-incomplete-row" style="position:sticky;top:0;background:var(--panel);font-weight:600;color:var(--ink-dim)"><span>Map</span><span>Class</span><span>Status</span><span>Content</span></div>';
+  const body=rows.slice(0,1200).map(n=>{
+    const tags=(n.tags||[]).slice(0,3).map(t=>'<span class="ntag tc">'+esc(t)+'</span>').join(' ')||'<span class="muted">—</span>';
+    return '<div class="atlas-incomplete-row'+(selected.has(n.el)?' selected':'')+'" data-incomplete-el="'+esc(n.el)+'">'
+      +'<span>'+esc(n.map||('Map node '+n.id))+'</span><span>'+esc(n.kind||n.mapType||'Unknown')+'</span>'
+      +'<span>'+(n.accessible?'<span class="rin">Accessible</span>':'<span class="muted">Not accessible</span>')+'</span>'
+      +'<span>'+tags+'</span></div>';
+  }).join('');
+  $('#atlasIncompleteList').innerHTML=head+body;
+  $('#atlasIncompleteList [data-incomplete-el]').forEach(row=>row.onclick=()=>{
+    const el=row.dataset.incompleteEl;
+    atlasSel.clear(); atlasSel.add(el);
+    postAtlasSel();
+    $('#atlasIncompleteList [data-incomplete-el]').forEach(x=>x.classList.toggle('selected',x===row));
+  });
+}
+$('#atlasIncompleteSearch')?.addEventListener('input',()=>{if(atlasData)renderAtlasIncomplete(atlasData);});
+$('#atlasIncompleteFilter')?.addEventListener('change',()=>{if(atlasData)renderAtlasIncomplete(atlasData);});
+
 // Biome index → friendly-ish label (best-effort; index is the ground truth).
 const BIOMES=['Grass','Sand','Swamp','Forest','Snow','Stone','Volcanic','Coast','Cave','Vaal','Water','Desert','Special'];
 const biomeName=i=>(i>=0&&i<BIOMES.length)?BIOMES[i]:('biome '+i);
