@@ -343,9 +343,13 @@ internal static class DashboardHtml
 </style>
 </head>
 <body>
-<a id="updateBanner" href="#" target="_blank" rel="noopener" hidden
-   style="display:none;align-items:center;gap:10px;padding:9px 16px;margin:0;background:#e0b341;color:#1a1400;font-weight:600;text-decoration:none">
-  <span>&#x2B06; Update available</span><span id="updateMsg" style="font-weight:400"></span><span style="margin-left:auto;text-decoration:underline">Download &rarr;</span>
+<a id="upstreamUpdateBanner" href="#" target="_blank" rel="noopener" hidden
+   style="display:none;align-items:center;gap:10px;padding:8px 16px;margin:0;background:#e0b341;color:#1a1400;font-weight:600;text-decoration:none">
+  <span>UPSTREAM</span><span id="upstreamUpdateMsg" style="font-weight:400"></span><span style="margin-left:auto;text-decoration:underline">Open source &rarr;</span>
+</a>
+<a id="forkUpdateBanner" href="#" target="_blank" rel="noopener" hidden
+   style="display:none;align-items:center;gap:10px;padding:8px 16px;margin:0;background:#c9d7e8;color:#101820;font-weight:600;text-decoration:none">
+  <span>YOUR BUILD</span><span id="forkUpdateMsg" style="font-weight:400"></span><span style="margin-left:auto;text-decoration:underline">Open releases &rarr;</span>
 </a>
 <div class="shell">
   <header>
@@ -1566,15 +1570,26 @@ function renderState(){
   } else { zn.hidden=true; }
 }
 
-// Update banner: show a download link if a newer version exists on GitHub (best-effort).
+// Show upstream and personal-fork versions separately; never merge their version numbers.
 async function checkVersion(){
   try{
     const v=await getJSON('/api/version');
-    if(v && v.updateAvailable){
-      const b=$('#updateBanner'); if(!b) return;
-      const m=$('#updateMsg'); if(m) m.textContent=' — '+(v.latest||'')+' (you have v'+(v.current||'?')+')';
-      b.href=v.url||'#'; b.hidden=false; b.style.display='flex';
-    }
+    if(!v) return;
+    const show=(prefix,source,label)=>{
+      const banner=$('#'+prefix+'UpdateBanner');
+      const msg=$('#'+prefix+'UpdateMsg');
+      if(!banner||!source) return;
+      const status=!source.checked?'check unavailable':
+        (source.updateAvailable?'update available':'up to date');
+      if(msg) msg.textContent=' — '+label+': '+(source.latest||'no release found')
+        +' · local v'+(v.current||'?')+' · '+status;
+      banner.href=source.url||'#';
+      banner.hidden=false;
+      banner.style.display='flex';
+      if(!source.checked) banner.style.opacity='.7';
+    };
+    show('upstream',v.upstream,'Sikaka/POE2Radar');
+    show('fork',v.fork,'wanghan008/poe2radar2');
   }catch(e){}
 }
 
